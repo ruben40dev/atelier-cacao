@@ -50,6 +50,8 @@ export interface OrderRecord {
   createdAt: string
 }
 
+const MAX_ITEM_QTY = 50
+
 interface StoreState {
   user: UserProfile | null
   token: string | null
@@ -61,6 +63,7 @@ interface StoreState {
   addItemsToCart: (product: Product, quantity: number) => void
   removeFromCart: (productId: string) => void
   updateQuantity: (productId: string, delta: number) => void
+  syncCartProducts: (products: Product[]) => void
   clearCart: () => void
   toggleFavorite: (productId: string) => void
 }
@@ -81,7 +84,7 @@ export const useStore = create<StoreState>()(
             return {
               cart: state.cart.map((item) =>
                 item.product.id === product.id
-                  ? { ...item, quantity: item.quantity + 1 }
+                  ? { ...item, quantity: Math.min(MAX_ITEM_QTY, item.quantity + 1) }
                   : item
               ),
             }
@@ -90,13 +93,16 @@ export const useStore = create<StoreState>()(
         }),
       addItemsToCart: (product, quantity) =>
         set((state) => {
-          const safeQty = Math.max(1, Math.floor(quantity))
+          const safeQty = Math.min(MAX_ITEM_QTY, Math.max(1, Math.floor(quantity)))
           const existing = state.cart.find((item) => item.product.id === product.id)
           if (existing) {
             return {
               cart: state.cart.map((item) =>
                 item.product.id === product.id
-                  ? { ...item, quantity: item.quantity + safeQty }
+                  ? {
+                      ...item,
+                      quantity: Math.min(MAX_ITEM_QTY, item.quantity + safeQty),
+                    }
                   : item
               ),
             }
@@ -112,11 +118,27 @@ export const useStore = create<StoreState>()(
           cart: state.cart
             .map((item) =>
               item.product.id === productId
-                ? { ...item, quantity: item.quantity + delta }
+                ? {
+                    ...item,
+                    quantity: Math.min(MAX_ITEM_QTY, item.quantity + delta),
+                  }
                 : item
             )
             .filter((item) => item.quantity > 0),
         })),
+      syncCartProducts: (products) =>
+        set((state) => {
+          if (products.length === 0 || state.cart.length === 0) return state
+          const byId = new Map(products.map((p) => [p.id, p]))
+          return {
+            cart: state.cart
+              .filter((item) => byId.has(item.product.id))
+              .map((item) => ({
+                ...item,
+                product: byId.get(item.product.id)!,
+              })),
+          }
+        }),
       clearCart: () => set({ cart: [] }),
       toggleFavorite: (productId) =>
         set((state) => ({

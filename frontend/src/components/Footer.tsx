@@ -1,93 +1,117 @@
-import { ArrowUp, Award, ShieldCheck, Truck } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
+import { CacaoPodMark } from './AtelierIcons'
 
 interface FooterProps {
   onScrollToSection: (id: string) => void
+  onOpenPrelude: () => void
 }
 
-export function Footer({ onScrollToSection }: FooterProps) {
+export function Footer({ onScrollToSection, onOpenPrelude }: FooterProps) {
   return (
-    <footer className="border-t border-[#E6D9CA] bg-[#190F0B] text-[#E5D5C5]">
+    <footer className="border-t border-[#E0D6C8] bg-[#0E0805] text-[#DDD0C4]">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4A359]/30 bg-[#2A1B14] text-[#E5B973]">
-                <Award className="h-5 w-5" />
-              </div>
+              <CacaoPodMark className="h-6 w-6 text-[#D4A86A]" />
               <div>
-                <span className="font-serif block text-xl font-semibold tracking-[0.08em] text-[#FAF6F0]">
-                  ATELIER CACAO
+                <span className="font-serif block text-xl font-medium tracking-[0.06em] text-[#F6F2EB]">
+                  Atelier Cacao
                 </span>
-                <span className="block text-[10px] uppercase tracking-[0.22em] text-[#A88F79]">
-                  Tabletas de Autor
+                <span className="block font-mono text-[9px] uppercase tracking-[0.24em] text-[#B8A89A]">
+                  Maison Bean-to-Bar
                 </span>
               </div>
             </div>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#BCA895]">
-              Alta chocolatería artesanal elaborada en pequeños lotes con cacao de origen único, tostado lento y empaquetado en papel kraft.
+            <p className="mt-4 max-w-xs text-sm font-light leading-relaxed text-[#C4B4A5]">
+              Alta chocolatería artesanal elaborada en pequeños lotes con cacao de finca única.
             </p>
           </div>
 
           <div className="md:col-span-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E5B973]">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-[#D4A86A]">
               Explorar
             </p>
-            <ul className="mt-4 space-y-2.5 text-sm text-[#D1BFB0]">
+            <ul className="mt-4 space-y-2.5 text-sm text-[#DDD0C4]">
               <li>
                 <button
+                  type="button"
+                  onClick={onOpenPrelude}
+                  className="text-[#D4A86A] transition hover:text-white"
+                >
+                  Bienvenida del Atelier
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onScrollToSection('carta')}
                   className="transition hover:text-white"
                 >
-                  La Carta de Tabletas
+                  La Carta
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
+                  onClick={() => onScrollToSection('quienes-somos')}
+                  className="transition hover:text-white"
+                >
+                  Quiénes Somos
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onScrollToSection('oficio')}
                   className="transition hover:text-white"
                 >
-                  El Oficio Bean-to-Bar
+                  El Oficio
                 </button>
               </li>
               <li>
                 <button
+                  type="button"
                   onClick={() => onScrollToSection('maridajes')}
                   className="transition hover:text-white"
                 >
-                  Guía de Maridajes
+                  Maridajes
                 </button>
               </li>
             </ul>
           </div>
 
           <div className="md:col-span-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#E5B973]">
-              Garantía del Taller
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.22em] text-[#D4A86A]">
+              Obrador
             </p>
-            <ul className="mt-4 space-y-3 text-xs text-[#D1BFB0]">
-              <li className="flex items-center gap-2.5">
-                <Truck className="h-4 w-4 shrink-0 text-[#E5B973]" />
-                Envío refrigerado en 24h · Gratis desde 35 €
-              </li>
-              <li className="flex items-center gap-2.5">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#E5B973]" />
-                Cacao trazable y autenticación segura con JWT
-              </li>
+            <ul className="mt-4 space-y-2.5 text-xs font-light text-[#C4B4A5]">
+              <li>Envío isotérmico refrigerado en 24h · Gratis desde 35 €</li>
+              <li>Tueste lento sin lecitinas ni aromas añadidos</li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-[#9D8570] sm:flex-row">
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-xs text-[#B8A89A] sm:flex-row">
           <p>
-            Proyecto Full-Stack · React, TypeScript, Tailwind CSS, Motion, Node.js, Express y PostgreSQL.
+            © 2026 Atelier Cacao · Desarrollado por{' '}
+            <a
+              href="https://ruben-fuego.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[#F6F2EB] underline decoration-[#D4A86A]/60 underline-offset-4 transition hover:text-[#E4BE80]"
+            >
+              Rubén Fuego
+            </a>
           </p>
 
           <button
+            type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-[11px] font-medium uppercase tracking-widest text-[#FAF6F0] transition hover:bg-white/15"
+            className="inline-flex items-center gap-2 border border-white/15 px-4 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-[#F6F2EB] transition hover:border-white/35"
           >
-            Volver arriba
-            <ArrowUp className="h-3.5 w-3.5" />
+            Subir
+            <ArrowUp strokeWidth={1.5} className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CacaoPodMark } from './AtelierIcons'
 
 interface SmartImageProps {
   src: string
@@ -9,7 +10,7 @@ interface SmartImageProps {
   loading?: 'lazy' | 'eager'
 }
 
-export function SmartImage({
+function SmartImageInner({
   src,
   alt,
   className = '',
@@ -18,6 +19,20 @@ export function SmartImage({
   loading = 'lazy',
 }: SmartImageProps) {
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  if (failed) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#2B1911] to-[#170D09] p-4 text-center text-[#E5B973] ${containerClassName}`}
+      >
+        <CacaoPodMark className="h-8 w-8 opacity-85" />
+        <span className="mt-2 line-clamp-2 font-serif text-sm text-[#FAF6F0]">
+          {alt}
+        </span>
+      </div>
+    )
+  }
 
   return (
     <div className={`relative overflow-hidden bg-[#EDE3D6] ${containerClassName}`}>
@@ -32,6 +47,7 @@ export function SmartImage({
         loading={loading}
         decoding="async"
         onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
         onClick={onClick}
         className={`transition-opacity duration-500 ${
           loaded ? 'opacity-100' : 'opacity-0'
@@ -39,4 +55,8 @@ export function SmartImage({
       />
     </div>
   )
+}
+
+export function SmartImage(props: SmartImageProps) {
+  return <SmartImageInner key={props.src} {...props} />
 }

@@ -1,6 +1,6 @@
 # Atelier Cacao
 
-Aplicación web full-stack para una marca artesanal de chocolate de especialidad. Incluye un catálogo visual de 10 tabletas con identidad unificada, vista de detalle, carrito, favoritos, autenticación con JWT, historial de pedidos y backend con persistencia en PostgreSQL y envío de notificaciones por correo electrónico.
+Aplicación web full-stack para una casa artesanal de chocolatería **Bean-to-Bar**. Combina un preludio de bienvenida animado (`AtelierPrelude`), descarga directa de la carta en PDF, catálogo dinámico de 10 tabletas de origen único en formato `16:9`, sección editorial (*Quiénes Somos* y *El Oficio*), maridajes interactivos, carrito, favoritos, autenticación con JWT, historial de pedidos en PostgreSQL y correos transaccionales.
 
 > **Enlaces del proyecto:**
 > - **Demo en vivo:** [https://atelier-cacao.vercel.app](https://atelier-cacao.vercel.app)
@@ -12,10 +12,10 @@ Aplicación web full-stack para una marca artesanal de chocolate de especialidad
 
 ## Características principales
 
-- **Catálogo curado de 10 tabletas:** variedades de cacao negro, con leche y blanco con orígenes e ingredientes específicos (Ecuador, Madagascar, Piamonte, Pistacho y Sal Maldon, Naranja Confitada, Frambuesa Liofilizada, Sin Azúcares Añadidos, Flor de Sal y Pimienta Rosa, Aceite de Oliva y Romero, entre otras).
-- **Identidad visual coherente:** fotografía de producto estandarizada con envoltorio kraft, detalle de ingredientes y recursos gráficos optimizados para web.
-- **Autenticación y pedidos en PostgreSQL:** registro, inicio de sesión, recuperación de contraseña, gestión de pedidos y envío automático de correos mediante `mailer.ts`.
-- **Arquitectura full-stack tipada:** frontend en React + TypeScript + Vite y backend en Node.js + Express + TypeScript conectado a PostgreSQL.
+- **Preludio animado y navegación editorial:** apertura lenta con emblema minimalista en SVG, acceso directo a *Ver la Carta*, *Quiénes Somos*, *El Oficio* y *Maridajes*, además de exportación instantánea de la carta completa en PDF (`Atelier-Cacao-Carta.pdf`).
+- **Catálogo curado de 10 tabletas:** variedades de chocolate negro, con leche y blanco en encuadre `16:9` (Ecuador, Madagascar, Piamonte, Pistacho y Sal Maldon, Naranja Confitada, Frambuesa Liofilizada, Chocolate Negro 85%, Almendra Tostada Sin Azúcares Añadidos, Santo Tomé Pimienta Rosa y Flor de Sal, y AOVE con Romero).
+- **Autenticación y pedidos en PostgreSQL:** registro, inicio de sesión, verificación de sesión (`/api/auth/me`), recuperación de contraseña con límite de intentos, historial de pedidos y correos HTML mediante `mailer.ts`.
+- **Arquitectura full-stack tipada:** frontend en React 19 + TypeScript + Vite y backend en Express 5 + TypeScript (`backend/store.ts` con soporte PostgreSQL y respaldo automático en memoria en desarrollo local).
 
 ---
 
@@ -23,14 +23,14 @@ Aplicación web full-stack para una marca artesanal de chocolate de especialidad
 
 ### Frontend
 
-- **React** + **TypeScript** + **Vite** + **Tailwind CSS**
-- Gestión de estado en `src/store/useStore.ts` (Zustand) y animaciones con `motion`
-- Recursos estáticos en `public/tabletas`
+- **React 19** + **TypeScript** + **Vite** + **Tailwind CSS v4**
+- Tipografía editorial (`Playfair Display`, `Plus Jakarta Sans`, `JetBrains Mono`) y animaciones con `motion`
+- Estado persistente en `src/store/useStore.ts` (Zustand) y generación de carta en PDF con `jspdf`
 
 ### Backend & Datos
 
-- **Node.js** + **Express** + **TypeScript** (`backend/index.ts`)
-- **PostgreSQL** (`backend/db.ts` y `docker-compose.yml` con `postgres:16-alpine`)
+- **Node.js** + **Express 5** + **TypeScript** (`backend/index.ts`, `backend/store.ts`, `backend/db.ts`)
+- **PostgreSQL** (`pg`, con `docker-compose.yml` en local o Neon en producción)
 - **Autenticación y correos:** `bcryptjs`, `jsonwebtoken` y `nodemailer` (`backend/mailer.ts`)
 
 ---
@@ -43,16 +43,19 @@ atelier-cacao/
 │   ├── db.ts
 │   ├── index.ts
 │   ├── mailer.ts
+│   ├── store.ts
 │   ├── .env.example
 │   └── package.json
 ├── frontend/
 │   ├── public/
+│   │   ├── favicon.svg
 │   │   └── tabletas/
 │   ├── src/
-│   │   ├── assets/
+│   │   ├── components/
+│   │   ├── hooks/
 │   │   ├── store/
+│   │   ├── utils/
 │   │   ├── App.tsx
-│   │   ├── App.css
 │   │   ├── index.css
 │   │   └── main.tsx
 │   ├── .env.example
@@ -81,7 +84,7 @@ cp .env.example .env
 npm run dev
 ```
 
-El servidor arrancará en `http://localhost:3001` y creará automáticamente las tablas y los 10 productos iniciales.
+El servidor arrancará en `http://localhost:3001` y creará automáticamente las tablas y los 10 productos iniciales (en desarrollo local sin PostgreSQL activo usa un almacén en memoria automáticamente).
 
 ### 3. Frontend
 
@@ -98,6 +101,6 @@ Abre `http://localhost:5173` en el navegador.
 
 ## Despliegue en producción
 
-- **Base de datos PostgreSQL:** Neon o Supabase (`DATABASE_URL`).
-- **Backend (`backend/`):** Render o Railway (`npm install`, arranque `npm start`). Variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` (y opcionalmente `GMAIL_USER` / `GMAIL_APP_PASSWORD`).
+- **Base de datos PostgreSQL:** Neon (`DATABASE_URL`).
+- **Backend (`backend/`):** Render (`npm install`, arranque `npm start`). Variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` (y opcionalmente `GMAIL_USER` / `GMAIL_APP_PASSWORD`).
 - **Frontend (`frontend/`):** Vercel (Root Directory `frontend`, variable `VITE_API_URL` apuntando a la URL pública del backend).

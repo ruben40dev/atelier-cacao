@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-serif: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -14,8 +15,8 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #faf6f0;
-    color: #21140e;
+    background-color: #f6f2eb;
+    color: #18100c;
     overflow-x: hidden;
   }
 }
@@ -36,7 +37,7 @@
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marquee-scroll 38s linear infinite;
+  animation: marquee-scroll 52s linear infinite;
 }
 
 .animate-marquee:hover {
@@ -56,6 +57,48 @@
   animation: shimmer-sweep 2.2s ease-in-out infinite;
 }
 
+@keyframes foil-glint {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.animate-foil-glint {
+  animation: foil-glint 3.2s cubic-bezier(0.16, 1, 0.3, 1) 2.5s 1 forwards;
+}
+
+@keyframes ambient-glow {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.24;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.48;
+  }
+}
+
+.animate-ambient-glow {
+  animation: ambient-glow 9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-shimmer,
+  .animate-foil-glint,
+  .animate-ambient-glow {
+    animation: none;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -71,14 +114,13 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #f3ebe1;
+  background: #ede6da;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c7b29c;
-  border-radius: 9999px;
+  background: #c1b3a1;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9a7c60;
+  background: #8f7b64;
 }

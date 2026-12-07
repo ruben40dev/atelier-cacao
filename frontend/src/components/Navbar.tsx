@@ -1,22 +1,21 @@
-import { useState, useEffect } from 'react'
-import { motion } from 'motion/react'
+import { useState, useEffect, useRef } from 'react'
+import { motion, AnimatePresence } from 'motion/react'
 import {
-  Award,
   Heart,
   LogOut,
   Receipt,
   Search,
-  ShoppingBag,
-  Sparkles,
   User,
   X,
 } from 'lucide-react'
 import type { UserProfile } from '../store/useStore'
+import { AtelierBagIcon, CacaoPodMark } from './AtelierIcons'
 
 interface NavbarProps {
   searchQuery: string
   onSearchChange: (value: string) => void
   onResetHome: () => void
+  onOpenPrelude: () => void
   onScrollToSection: (id: string) => void
   isAuthenticated: boolean
   user: UserProfile | null
@@ -33,6 +32,7 @@ export function Navbar({
   searchQuery,
   onSearchChange,
   onResetHome,
+  onOpenPrelude,
   onScrollToSection,
   isAuthenticated,
   user,
@@ -45,6 +45,8 @@ export function Navbar({
   onOpenCart,
 }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 24)
@@ -53,170 +55,214 @@ export function Navbar({
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  return (
-    <div className="sticky top-0 z-40">
-      <div className="border-b border-[#3A251B] bg-[#190F0A] px-4 py-1.5 text-center text-[11px] font-medium tracking-[0.18em] text-[#E6CEB5] uppercase">
-        <span className="inline-flex items-center gap-2">
-          <Sparkles className="h-3 w-3 text-[#D99B43]" />
-          Envío refrigerado gratuito en pedidos desde 35 € · Cacao Bean-to-Bar
-        </span>
-      </div>
+  useEffect(() => {
+    if (searchOpen) {
+      const t = window.setTimeout(() => searchInputRef.current?.focus(), 60)
+      return () => window.clearTimeout(t)
+    }
+  }, [searchOpen])
 
-      <header
-        className={`border-b transition-all duration-300 ${
-          scrolled
-            ? 'border-[#DFD1C0]/90 bg-[#FAF6F0]/92 shadow-[0_8px_30px_rgba(33,20,14,0.06)] backdrop-blur-xl'
-            : 'border-[#E8DDD0]/75 bg-[#FAF6F0]/85 backdrop-blur-md'
-        }`}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+  const handleSearchInput = (value: string) => {
+    onSearchChange(value)
+    if (value.trim().length > 0) {
+      const cartaEl = document.getElementById('carta')
+      if (cartaEl) {
+        const top = cartaEl.getBoundingClientRect().top
+        if (top > window.innerHeight * 0.55 || top < -cartaEl.offsetHeight) {
+          onScrollToSection('carta')
+        }
+      }
+    }
+  }
+
+  return (
+    <header
+      className={`sticky top-0 z-40 border-b transition-colors duration-300 ${
+        scrolled
+          ? 'border-[#DDD3C3] bg-[#F6F2EB]/94 backdrop-blur-xl'
+          : 'border-[#E6DDD0] bg-[#F6F2EB]/90 backdrop-blur-md'
+      }`}
+    >
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <button
+          type="button"
+          onClick={onResetHome}
+          className="group flex shrink-0 items-center gap-3 text-left"
+        >
+          <CacaoPodMark className="h-6 w-6 text-[#18100C] transition-transform duration-300 group-hover:scale-105" />
+          <div>
+            <span className="font-serif block text-xl font-medium leading-none tracking-[0.06em] text-[#18100C]">
+              Atelier Cacao
+            </span>
+            <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.24em] text-[#6E5443]">
+              Maison Bean-to-Bar
+            </span>
+          </div>
+        </button>
+
+        <nav
+          aria-label="Navegación principal"
+          className="hidden items-center gap-7 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5C4638] lg:flex"
+        >
           <button
-            onClick={onResetHome}
-            className="group flex shrink-0 items-center gap-3 text-left"
+            type="button"
+            onClick={onOpenPrelude}
+            className="whitespace-nowrap border-b border-transparent py-1 text-[#9A6629] transition hover:border-[#9A6629]"
           >
-            <motion.div
-              whileHover={{ rotate: -6, scale: 1.05 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4A359]/30 bg-[#21140E] text-[#E8BF7A] shadow-sm"
-            >
-              <Award className="h-5 w-5" />
-            </motion.div>
-            <div>
-              <span className="font-serif block text-xl font-semibold tracking-[0.06em] text-[#21140E] leading-none">
-                ATELIER CACAO
-              </span>
-              <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-[0.24em] text-[#8A6B54]">
-                Tabletas de Autor
-              </span>
-            </div>
+            Bienvenida
+          </button>
+          <button
+            type="button"
+            onClick={() => onScrollToSection('carta')}
+            className="whitespace-nowrap border-b border-transparent py-1 transition hover:border-[#18100C] hover:text-[#18100C]"
+          >
+            La Carta
+          </button>
+          <button
+            type="button"
+            onClick={() => onScrollToSection('quienes-somos')}
+            className="whitespace-nowrap border-b border-transparent py-1 transition hover:border-[#18100C] hover:text-[#18100C]"
+          >
+            Quiénes Somos
+          </button>
+          <button
+            type="button"
+            onClick={() => onScrollToSection('oficio')}
+            className="whitespace-nowrap border-b border-transparent py-1 transition hover:border-[#18100C] hover:text-[#18100C]"
+          >
+            El Oficio
+          </button>
+          <button
+            type="button"
+            onClick={() => onScrollToSection('maridajes')}
+            className="whitespace-nowrap border-b border-transparent py-1 transition hover:border-[#18100C] hover:text-[#18100C]"
+          >
+            Maridajes
+          </button>
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setSearchOpen((prev) => !prev)}
+            aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar en la carta'}
+            aria-expanded={searchOpen}
+            className={`hidden items-center gap-1.5 px-2 py-1.5 text-xs font-medium transition md:inline-flex ${
+              searchOpen || searchQuery
+                ? 'text-[#9A6629]'
+                : 'text-[#3D2B20] hover:text-[#18100C]'
+            }`}
+          >
+            <Search strokeWidth={1.5} className="h-4 w-4" />
+            <span className="hidden xl:inline">Buscar</span>
           </button>
 
-          <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-[0.16em] text-[#5C4334] xl:flex">
+          {isAuthenticated && user ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenOrders}
+                aria-label="Ver mis pedidos"
+                className="inline-flex items-center gap-1.5 border border-[#D8CCBC] px-3 py-1.5 text-xs font-medium text-[#3D2B20] transition hover:border-[#18100C] hover:text-[#18100C]"
+              >
+                <Receipt strokeWidth={1.5} className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Pedidos</span>
+              </button>
+              <div className="flex items-center gap-2 border border-[#D8CCBC] px-2.5 py-1.5 text-xs">
+                <span className="hidden max-w-[110px] truncate font-medium text-[#18100C] sm:inline">
+                  {user.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  aria-label="Cerrar sesión"
+                  title="Cerrar sesión"
+                  className="text-[#6E5443] transition hover:text-[#18100C]"
+                >
+                  <LogOut strokeWidth={1.5} className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
             <button
-              onClick={() => onScrollToSection('carta')}
-              className="transition hover:text-[#21140E]"
+              type="button"
+              onClick={onOpenAuth}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#3D2B20] transition hover:text-[#18100C]"
             >
-              La Carta
+              <User strokeWidth={1.5} className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Acceder</span>
             </button>
-            <button
-              onClick={() => onScrollToSection('oficio')}
-              className="transition hover:text-[#21140E]"
-            >
-              El Oficio
-            </button>
-            <button
-              onClick={() => onScrollToSection('maridajes')}
-              className="transition hover:text-[#21140E]"
-            >
-              Maridajes
-            </button>
-          </nav>
+          )}
 
-          <div className="hidden max-w-sm flex-1 md:block">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C6D58]" />
+          <button
+            type="button"
+            onClick={onOpenFavorites}
+            aria-label={`Favoritos (${favoritesCount})`}
+            className="relative inline-flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-[#3D2B20] transition hover:text-[#18100C]"
+          >
+            <Heart strokeWidth={1.5} className="h-4 w-4" />
+            {favoritesCount > 0 && (
+              <span className="tabular-nums font-mono text-[11px] font-semibold text-[#9A6629]">
+                {favoritesCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCart}
+            aria-label={`Abrir bolsa (${cartCount} artículos)`}
+            className="inline-flex items-center gap-2 rounded-sm bg-[#18100C] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F2EB] transition hover:bg-[#2F1F17]"
+          >
+            <AtelierBagIcon className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Bolsa</span>
+            <span className="tabular-nums font-mono">({cartCount})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Barra de búsqueda desplegable limpia sin comprimir la navegación */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="hidden overflow-hidden border-t border-[#E0D6C8] bg-[#FCFBF8] md:block"
+          >
+            <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
+              <Search strokeWidth={1.5} className="h-4 w-4 shrink-0 text-[#9A6629]" />
               <input
+                ref={searchInputRef}
                 type="text"
+                aria-label="Buscar tabletas por origen, cacao o nota"
                 value={searchQuery}
-                onChange={(e) => {
-                  onSearchChange(e.target.value)
-                  if (e.target.value.trim().length === 1) {
-                    onScrollToSection('carta')
-                  }
-                }}
-                placeholder="Buscar origen, % cacao o nota..."
-                className="w-full rounded-full border border-[#DFD1C0] bg-white/90 py-2 pl-10 pr-9 text-sm text-[#21140E] placeholder-[#9D8370] outline-none transition focus:border-[#21140E] focus:bg-white focus:ring-2 focus:ring-[#21140E]/10"
+                onChange={(e) => handleSearchInput(e.target.value)}
+                placeholder="Buscar por origen, % cacao o nota aromática (ej. jazmín, pistacho, aove)..."
+                className="w-full bg-transparent text-sm text-[#18100C] placeholder-[#7B6251] outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#8C6D58] transition hover:bg-[#F3ECE4] hover:text-[#21140E]"
+                  className="font-mono text-[10px] uppercase tracking-widest text-[#6E5443] hover:text-[#18100C]"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  Limpiar
                 </button>
               )}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-            {isAuthenticated && user ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={onOpenOrders}
-                  className="flex items-center gap-1.5 rounded-full border border-[#DFD1C0] bg-white/90 px-3 py-2 text-xs font-medium text-[#5C4334] transition hover:border-[#21140E] hover:text-[#21140E]"
-                  title="Mis pedidos"
-                >
-                  <Receipt className="h-3.5 w-3.5" />
-                  <span className="hidden lg:inline">Mis pedidos</span>
-                </button>
-                <div className="flex items-center gap-2 rounded-full border border-[#DFD1C0] bg-white/90 px-3 py-1.5 text-sm">
-                  <User className="h-4 w-4 text-[#6B4C3B]" />
-                  <span className="hidden max-w-[96px] truncate font-medium sm:inline">
-                    {user.name}
-                  </span>
-                  <button
-                    onClick={onLogout}
-                    title="Cerrar sesión"
-                    className="ml-0.5 rounded-full p-1 text-[#8C6D58] transition hover:bg-[#FAF6F0] hover:text-[#21140E]"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
               <button
-                onClick={onOpenAuth}
-                className="flex items-center gap-2 rounded-full border border-[#DFD1C0] bg-white/90 px-3.5 py-2 text-sm font-medium text-[#21140E] transition hover:border-[#21140E] hover:bg-white"
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                aria-label="Cerrar buscador"
+                className="p-1 text-[#6E5443] hover:text-[#18100C]"
               >
-                <User className="h-4 w-4" />
-                <span className="hidden sm:inline">Acceder</span>
+                <X strokeWidth={1.5} className="h-4 w-4" />
               </button>
-            )}
-
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              onClick={onOpenFavorites}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#DFD1C0] bg-white/90 text-[#21140E] transition hover:border-[#21140E] hover:bg-white"
-              aria-label="Favoritos"
-            >
-              <Heart className="h-4 w-4" />
-              {favoritesCount > 0 && (
-                <motion.span
-                  key={favoritesCount}
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  className="tabular-nums absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#B45309] text-[11px] font-semibold text-white shadow-sm"
-                >
-                  {favoritesCount}
-                </motion.span>
-              )}
-            </motion.button>
-
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={onOpenCart}
-              className="relative flex items-center gap-2 rounded-full bg-[#21140E] px-4 py-2.5 text-sm font-medium text-[#FAF6F0] shadow-sm transition hover:bg-[#3A2318]"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              <span className="hidden sm:inline">Carrito</span>
-              {cartCount > 0 && (
-                <motion.span
-                  key={cartCount}
-                  initial={{ scale: 0.5 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                  className="tabular-nums flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D97706] px-1.5 text-xs font-semibold text-white"
-                >
-                  {cartCount}
-                </motion.span>
-              )}
-            </motion.button>
-          </div>
-        </div>
-      </header>
-    </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </header>
   )
 }

@@ -5,20 +5,20 @@ const MARQUEE_ITEMS = [
   'Pistacho & Sal Maldon',
   'Naranja Valenciana Confitada',
   'Frambuesa Liofilizada',
-  'Flor de Sal & Pimienta Rosa · Sao Tomé',
+  'Flor de Sal & Pimienta Rosa · Santo Tomé',
   'AOVE de Andalucía & Romero',
 ]
 
 export function CraftMarquee() {
   return (
-    <div className="overflow-hidden border-y border-[#E6D9CA] bg-[#F3EBE0] py-3.5 text-[#5A3F2E]">
+    <div className="overflow-hidden border-b border-[#E0D6C8] bg-[#EFE8DD] py-3 text-[#4A362A]">
       <div className="animate-marquee">
         {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
           <div key={`${item}-${idx}`} className="flex shrink-0 items-center">
-            <span className="px-6 text-xs font-medium uppercase tracking-[0.22em]">
+            <span className="px-6 text-[11px] font-medium uppercase tracking-[0.22em]">
               {item}
             </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-[#C88A3B]" />
+            <span className="text-[11px] text-[#A67538]">/</span>
           </div>
         ))}
       </div>

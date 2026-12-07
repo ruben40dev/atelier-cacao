@@ -3,7 +3,13 @@ import dotenv from 'dotenv'
 
 dotenv.config()
 
-const FRONTEND_URL = (process.env.CORS_ORIGIN || 'https://atelier-cacao.vercel.app')
+const FRONTEND_URL = (
+  process.env.FRONTEND_URL ||
+  process.env.CORS_ORIGIN ||
+  (process.env.NODE_ENV === 'production'
+    ? 'https://atelier-cacao.vercel.app'
+    : 'http://localhost:5173')
+)
   .split(',')[0]
   .trim()
   .replace(/\/+$/, '')
@@ -97,7 +103,7 @@ export async function sendWelcomeEmail(name: string, email: string) {
       </div>
     `,
     footerNote:
-      'Correo enviado automáticamente desde Atelier Cacao · Aplicación full-stack en React, TypeScript, Node.js y PostgreSQL.',
+      'Correo enviado automáticamente desde Atelier Cacao · Obrador artesanal Bean-to-Bar.',
   })
 
   await transporter.sendMail({
@@ -178,7 +184,7 @@ export async function sendOrderEmail({
       </div>
     `,
     footerNote:
-      'Este pedido corresponde a una demostración interactiva de portfolio y no conlleva ningún cargo real.',
+      'Este pedido corresponde a una demostración interactiva en Atelier Cacao y no conlleva ningún cargo real.',
   })
 
   await transporter.sendMail({

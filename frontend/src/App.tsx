@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect } from 'react'
-import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react'
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
+import { motion, AnimatePresence, MotionConfig, useScroll, useSpring } from 'motion/react'
 import { CheckCircle2 } from 'lucide-react'
 import {
   useStore,
@@ -8,9 +8,14 @@ import {
   type OrderRecord,
 } from './store/useStore'
 import { Navbar } from './components/Navbar'
+import { AtelierPrelude, type PreludeDestination } from './components/AtelierPrelude'
 import { HeroSection } from './components/HeroSection'
 import { CraftMarquee } from './components/CraftMarquee'
-import { CatalogSection, type SortOption } from './components/CatalogSection'
+import {
+  CatalogSection,
+  type PalateFilter,
+  type SortOption,
+} from './components/CatalogSection'
 import { OriginsStorySection } from './components/OriginsStorySection'
 import { Footer } from './components/Footer'
 import { ProductDetailModal } from './components/ProductDetailModal'
@@ -19,6 +24,7 @@ import { FavoritesDrawer } from './components/FavoritesDrawer'
 import { OrdersDrawer } from './components/OrdersDrawer'
 import { AuthModal, type AuthMode } from './components/AuthModal'
 import { CheckoutSuccessModal } from './components/CheckoutSuccessModal'
+import { downloadCartaPdf } from './utils/downloadCartaPdf'
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/+$/, '')
 
@@ -33,6 +39,28 @@ const CATEGORIES: Category[] = [
 
 const FREE_SHIPPING_THRESHOLD = 35
 
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+async function safeParseJson<T = Record<string, unknown>>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T
+  } catch {
+    return null
+  }
+}
+
+function StorefrontMountEffect({ onMounted }: { onMounted: () => void }) {
+  useEffect(() => {
+    onMounted()
+  }, [onMounted])
+  return null
+}
+
 export default function App() {
   const {
     user,
@@ -45,6 +73,7 @@ export default function App() {
     addItemsToCart,
     removeFromCart,
     updateQuantity,
+    syncCartProducts,
     clearCart,
     toggleFavorite,
   } = useStore()
@@ -58,6 +87,8 @@ export default function App() {
     restDelta: 0.001,
   })
 
+  const [showPrelude, setShowPrelude] = useState(true)
+  const pendingDestinationRef = useRef<PreludeDestination | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loadingProducts, setLoadingProducts] = useState(true)
   const [wakingServer, setWakingServer] = useState(false)
@@ -65,6 +96,7 @@ export default function App() {
   const [reloadCount, setReloadCount] = useState(0)
 
   const [selectedCategory, setSelectedCategory] = useState<Category>('Todas')
+  const [selectedPalate, setSelectedPalate] = useState<PalateFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortOption>('featured')
   const [addedProductId, setAddedProductId] = useState<string | null>(null)
@@ -74,6 +106,7 @@ export default function App() {
   const [isOrdersOpen, setIsOrdersOpen] = useState(false)
   const [orders, setOrders] = useState<OrderRecord[]>([])
   const [loadingOrders, setLoadingOrders] = useState(false)
+  const [ordersError, setOrdersError] = useState<string | null>(null)
 
   const [isAuthOpen, setIsAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<AuthMode>('login')
@@ -97,6 +130,7 @@ export default function App() {
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [orderNumber, setOrderNumber] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -111,6 +145,7 @@ export default function App() {
         const data = (await res.json()) as Product[]
         if (!cancelled) {
           setProducts(data)
+          syncCartProducts(data)
           setBackendError(false)
         }
       } catch {
@@ -131,29 +166,43 @@ export default function App() {
       cancelled = true
       clearTimeout(slowTimer)
     }
-  }, [reloadCount])
+  }, [reloadCount, syncCartProducts])
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+
+    const verifySession = async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (cancelled) return
+        if (res.status === 401) {
+          logout()
+          setOrders([])
+        } else if (res.ok) {
+          const data = await safeParseJson<{ user?: { id: number; name: string; email: string } }>(res)
+          if (data?.user && !cancelled) {
+            setAuth(data.user, token)
+          }
+        }
+      } catch {
+        // Ignore transient network failures on session probe
+      }
+    }
+
+    verifySession()
+    return () => {
+      cancelled = true
+    }
+  }, [token, logout, setAuth])
 
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(() => setToast(null), 2800)
     return () => clearTimeout(timer)
   }, [toast])
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (selectedProduct) setSelectedProduct(null)
-      else if (isAuthOpen) {
-        setIsAuthOpen(false)
-        setPendingCheckout(false)
-      } else if (isCheckoutOpen) setIsCheckoutOpen(false)
-      else if (isCartOpen) setIsCartOpen(false)
-      else if (isFavoritesOpen) setIsFavoritesOpen(false)
-      else if (isOrdersOpen) setIsOrdersOpen(false)
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selectedProduct, isAuthOpen, isCheckoutOpen, isCartOpen, isFavoritesOpen, isOrdersOpen])
 
   const handleRetryProducts = () => {
     setLoadingProducts(true)
@@ -164,11 +213,65 @@ export default function App() {
 
   const showToast = (message: string) => setToast(message)
 
-  const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  const scrollToSection = useCallback((id: string) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    const headerHeight = document.querySelector('header')?.getBoundingClientRect().height ?? 64
+    const top = Math.max(
+      0,
+      Math.round(el.getBoundingClientRect().top + window.scrollY - headerHeight)
+    )
+    window.scrollTo({ top, behavior: 'smooth' })
+  }, [])
+
+  const handleEnterFromPrelude = (destination: PreludeDestination) => {
+    pendingDestinationRef.current = destination
+    setShowPrelude(false)
   }
 
-  const openAuthModal = (mode: AuthMode, notice: string | null = null) => {
+  const handleStorefrontMounted = useCallback(() => {
+    const dest = pendingDestinationRef.current
+    pendingDestinationRef.current = null
+    if (!dest) {
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+      return
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        scrollToSection(dest)
+      })
+    })
+  }, [scrollToSection])
+
+  const handleOpenPrelude = () => {
+    pendingDestinationRef.current = null
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    setShowPrelude(true)
+  }
+
+  const handleDownloadCartaPdf = async () => {
+    if (downloadingPdf) return
+    setDownloadingPdf(true)
+    try {
+      let catalog = products
+      if (catalog.length === 0) {
+        const res = await fetch(`${API_URL}/api/products`)
+        if (!res.ok) throw new Error('No se pudo obtener la carta')
+        catalog = (await res.json()) as Product[]
+        setProducts(catalog)
+        syncCartProducts(catalog)
+        setBackendError(false)
+      }
+      await downloadCartaPdf(catalog)
+      showToast('Carta descargada en PDF')
+    } catch {
+      showToast('No se pudo generar el PDF en este momento')
+    } finally {
+      setDownloadingPdf(false)
+    }
+  }
+
+  const openAuthModal = useCallback((mode: AuthMode, notice: string | null = null) => {
     setAuthMode(mode)
     setAuthNotice(notice)
     setAuthError(null)
@@ -178,25 +281,34 @@ export default function App() {
     setResetCode('')
     setNewPassword('')
     setIsAuthOpen(true)
-  }
+  }, [])
 
   const fetchOrders = async () => {
     if (!token) return
     setLoadingOrders(true)
+    setOrdersError(null)
     try {
       const res = await fetch(`${API_URL}/api/orders`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.status === 401) {
         logout()
+        setOrders([])
         setIsOrdersOpen(false)
         openAuthModal('login', 'Tu sesión expiró. Inicia sesión de nuevo.')
         return
       }
-      if (res.ok) {
-        const data = (await res.json()) as OrderRecord[]
+      if (!res.ok) {
+        const errData = await safeParseJson<{ error?: string }>(res)
+        setOrdersError(errData?.error || 'Error al cargar tus pedidos.')
+        return
+      }
+      const data = await safeParseJson<OrderRecord[]>(res)
+      if (Array.isArray(data)) {
         setOrders(data)
       }
+    } catch {
+      setOrdersError('No se pudo conectar con el servidor.')
     } finally {
       setLoadingOrders(false)
     }
@@ -208,16 +320,27 @@ export default function App() {
   }
 
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
+    const query = normalizeText(searchQuery.trim())
     const filtered = products.filter((product) => {
       const matchesCategory =
         selectedCategory === 'Todas' || product.category === selectedCategory
+
+      const matchesPalate =
+        selectedPalate === 'all' ||
+        (selectedPalate === 'suave' && product.cacao <= 50) ||
+        (selectedPalate === 'equilibrado' && product.cacao > 50 && product.cacao < 75) ||
+        (selectedPalate === 'intenso' && product.cacao >= 75)
+
       const matchesSearch =
         !query ||
-        product.name.toLowerCase().includes(query) ||
-        product.origin.toLowerCase().includes(query) ||
-        product.notes.some((n) => n.toLowerCase().includes(query))
-      return matchesCategory && matchesSearch
+        normalizeText(product.name).includes(query) ||
+        normalizeText(product.origin).includes(query) ||
+        normalizeText(product.category).includes(query) ||
+        normalizeText(product.description).includes(query) ||
+        `${product.cacao}%`.includes(query) ||
+        product.notes.some((n) => normalizeText(n).includes(query))
+
+      return matchesCategory && matchesPalate && matchesSearch
     })
 
     if (sortBy === 'price-asc') {
@@ -230,7 +353,7 @@ export default function App() {
       return [...filtered].sort((a, b) => b.cacao - a.cacao)
     }
     return filtered
-  }, [products, selectedCategory, searchQuery, sortBy])
+  }, [products, selectedCategory, selectedPalate, searchQuery, sortBy])
 
   const favoriteProducts = useMemo(
     () => products.filter((p) => favorites.includes(p.id)),
@@ -261,9 +384,13 @@ export default function App() {
             password: authPassword,
           }),
         })
-        const data = await res.json()
-        if (!res.ok) {
-          setAuthError(data.error || 'No se pudo crear la cuenta')
+        const data = await safeParseJson<{
+          error?: string
+          user?: { id: number; name: string; email: string }
+          token?: string
+        }>(res)
+        if (!res.ok || !data?.user || !data?.token) {
+          setAuthError(data?.error || 'No se pudo crear la cuenta')
           return
         }
         setAuth(data.user, data.token)
@@ -283,9 +410,13 @@ export default function App() {
             password: authPassword,
           }),
         })
-        const data = await res.json()
-        if (!res.ok) {
-          setAuthError(data.error || 'Credenciales incorrectas')
+        const data = await safeParseJson<{
+          error?: string
+          user?: { id: number; name: string; email: string }
+          token?: string
+        }>(res)
+        if (!res.ok || !data?.user || !data?.token) {
+          setAuthError(data?.error || 'Credenciales incorrectas')
           return
         }
         setAuth(data.user, data.token)
@@ -303,13 +434,17 @@ export default function App() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email: authEmail.trim() }),
           })
-          const data = await res.json()
+          const data = await safeParseJson<{
+            error?: string
+            emailSent?: boolean
+            demoCode?: string
+          }>(res)
           if (!res.ok) {
-            setAuthError(data.error || 'Correo no encontrado')
+            setAuthError(data?.error || 'Correo no encontrado')
             return
           }
-          setResetEmailSent(Boolean(data.emailSent))
-          setDemoResetCode(data.demoCode || null)
+          setResetEmailSent(Boolean(data?.emailSent))
+          setDemoResetCode(data?.demoCode || null)
           setResetStep(2)
         } else {
           const res = await fetch(`${API_URL}/api/auth/reset-password`, {
@@ -321,9 +456,9 @@ export default function App() {
               newPassword,
             }),
           })
-          const data = await res.json()
+          const data = await safeParseJson<{ error?: string }>(res)
           if (!res.ok) {
-            setAuthError(data.error || 'No se pudo cambiar la contraseña')
+            setAuthError(data?.error || 'No se pudo cambiar la contraseña')
             return
           }
           showToast('Contraseña actualizada. Inicia sesión ahora.')
@@ -337,7 +472,7 @@ export default function App() {
         }
       }
     } catch {
-      setAuthError('No se puede conectar con el servidor backend')
+      setAuthError('No se puede conectar con el servidor')
     } finally {
       setAuthLoading(false)
     }
@@ -359,6 +494,12 @@ export default function App() {
         ? `Añadidas ${quantity} unidades de ${product.name}`
         : `Añadida: ${product.name}`
     )
+  }
+
+  const handleAddPairingToCart = (pairingProducts: Product[]) => {
+    pairingProducts.forEach((p) => addToCart(p))
+    showToast('Pareja de maridaje añadida al carrito')
+    setIsCartOpen(true)
   }
 
   const handleToggleFavorite = (product: Product) => {
@@ -393,15 +534,16 @@ export default function App() {
 
       if (res.status === 401) {
         logout()
+        setOrders([])
         setPendingCheckout(true)
         setIsCartOpen(false)
         openAuthModal('login', 'Tu sesión ha caducado. Inicia sesión para finalizar la compra.')
         return
       }
 
-      const data = await res.json()
-      if (!res.ok) {
-        showToast(data.error || 'Error al procesar el pedido')
+      const data = await safeParseJson<{ error?: string; orderNumber?: string }>(res)
+      if (!res.ok || !data?.orderNumber) {
+        showToast(data?.error || 'Error al procesar el pedido')
         return
       }
 
@@ -417,178 +559,231 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0] text-[#21140E] selection:bg-[#3A2318] selection:text-[#FAF6F0]">
-      <motion.div
-        style={{ scaleX }}
-        className="fixed left-0 right-0 top-0 z-50 h-[3px] origin-left bg-gradient-to-r from-[#B45309] via-[#E5B973] to-[#C88A3B]"
-      />
-
-      <Navbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onResetHome={() => {
-          setSelectedCategory('Todas')
-          setSearchQuery('')
-          setSortBy('featured')
-          window.scrollTo({ top: 0, behavior: 'smooth' })
-        }}
-        onScrollToSection={scrollToSection}
-        isAuthenticated={isAuthenticated}
-        user={user}
-        onOpenAuth={() => openAuthModal('login')}
-        onOpenOrders={handleOpenOrders}
-        onLogout={() => {
-          logout()
-          showToast('Sesión cerrada')
-        }}
-        favoritesCount={favorites.length}
-        onOpenFavorites={() => setIsFavoritesOpen(true)}
-        cartCount={totalItems}
-        onOpenCart={() => setIsCartOpen(true)}
-      />
-
-      <HeroSection
-        featuredProduct={products[0]}
-        onExploreCarta={() => scrollToSection('carta')}
-        onExploreOficio={() => scrollToSection('oficio')}
-        onSelectFeatured={setSelectedProduct}
-      />
-
-      <CraftMarquee />
-
-      <CatalogSection
-        categories={CATEGORIES}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-        products={filteredProducts}
-        loadingProducts={loadingProducts}
-        wakingServer={wakingServer}
-        backendError={backendError}
-        onRetry={handleRetryProducts}
-        favorites={favorites}
-        addedProductId={addedProductId}
-        onSelectProduct={setSelectedProduct}
-        onAddToCart={handleAddToCart}
-        onToggleFavorite={handleToggleFavorite}
-        onResetFilters={() => {
-          setSelectedCategory('Todas')
-          setSearchQuery('')
-          setSortBy('featured')
-        }}
-      />
-
-      <OriginsStorySection
-        products={products}
-        onSelectProduct={setSelectedProduct}
-      />
-
-      <Footer onScrollToSection={scrollToSection} />
-
-      <ProductDetailModal
-        product={selectedProduct}
-        isFavorite={selectedProduct ? favorites.includes(selectedProduct.id) : false}
-        onClose={() => setSelectedProduct(null)}
-        onToggleFavorite={handleToggleFavorite}
-        onAddMultipleToCart={handleAddMultipleToCart}
-      />
-
-      <CartDrawer
-        isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
-        cart={cart}
-        allProducts={products}
-        totalItems={totalItems}
-        subtotal={subtotal}
-        shippingCost={shippingCost}
-        total={total}
-        freeShippingThreshold={FREE_SHIPPING_THRESHOLD}
-        isAuthenticated={isAuthenticated}
-        checkoutLoading={checkoutLoading}
-        onUpdateQuantity={updateQuantity}
-        onRemoveFromCart={removeFromCart}
-        onAddSuggestion={handleAddToCart}
-        onCheckout={handleCheckout}
-      />
-
-      <FavoritesDrawer
-        isOpen={isFavoritesOpen}
-        onClose={() => setIsFavoritesOpen(false)}
-        favoriteProducts={favoriteProducts}
-        onAddToCart={handleAddToCart}
-        onToggleFavorite={handleToggleFavorite}
-        onSelectProduct={setSelectedProduct}
-      />
-
-      <OrdersDrawer
-        isOpen={isOrdersOpen}
-        onClose={() => setIsOrdersOpen(false)}
-        orders={orders}
-        loadingOrders={loadingOrders}
-      />
-
-      <AuthModal
-        isOpen={isAuthOpen}
-        authMode={authMode}
-        authNotice={authNotice}
-        authError={authError}
-        authLoading={authLoading}
-        authName={authName}
-        authEmail={authEmail}
-        authPassword={authPassword}
-        resetStep={resetStep}
-        resetCode={resetCode}
-        resetEmailSent={resetEmailSent}
-        demoResetCode={demoResetCode}
-        newPassword={newPassword}
-        onClose={() => {
-          setIsAuthOpen(false)
-          setPendingCheckout(false)
-        }}
-        onSwitchMode={(mode) => {
-          setAuthMode(mode)
-          setAuthError(null)
-          setResetStep(1)
-        }}
-        onChangeName={setAuthName}
-        onChangeEmail={setAuthEmail}
-        onChangePassword={setAuthPassword}
-        onChangeResetCode={setResetCode}
-        onChangeNewPassword={setNewPassword}
-        onStartForgot={() => {
-          setAuthMode('forgot')
-          setAuthError(null)
-          setResetStep(1)
-          setResetEmailSent(false)
-          setDemoResetCode(null)
-        }}
-        onSubmit={handleAuthSubmit}
-      />
-
-      <CheckoutSuccessModal
-        isOpen={isCheckoutOpen}
-        orderNumber={orderNumber}
-        userEmail={user?.email}
-        onClose={() => setIsCheckoutOpen(false)}
-        onOpenOrders={handleOpenOrders}
-      />
-
-      <AnimatePresence>
-        {toast && (
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait">
+        {showPrelude ? (
+          <AtelierPrelude
+            key="atelier-prelude"
+            onEnter={handleEnterFromPrelude}
+            onDownloadPdf={handleDownloadCartaPdf}
+            downloadingPdf={downloadingPdf}
+          />
+        ) : (
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.96 }}
-            className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[#D4A359]/30 bg-[#21140E] px-5 py-2.5 text-sm font-medium text-[#FAF6F0] shadow-xl"
+            key="atelier-storefront"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="min-h-screen bg-[#F6F2EA] text-[#18100C] selection:bg-[#18100C] selection:text-[#F6F2EA]"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#E5B973]" />
-            <span>{toast}</span>
+            <StorefrontMountEffect onMounted={handleStorefrontMounted} />
+            <motion.div
+              style={{ scaleX }}
+              className="fixed left-0 right-0 top-0 z-50 h-[2px] origin-left bg-[#9A6629]"
+            />
+
+            <Navbar
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onResetHome={() => {
+                setSelectedCategory('Todas')
+                setSelectedPalate('all')
+                setSearchQuery('')
+                setSortBy('featured')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              onOpenPrelude={handleOpenPrelude}
+              onScrollToSection={scrollToSection}
+              isAuthenticated={isAuthenticated}
+              user={user}
+              onOpenAuth={() => openAuthModal('login')}
+              onOpenOrders={handleOpenOrders}
+              onLogout={() => {
+                logout()
+                setOrders([])
+                setOrdersError(null)
+                showToast('Sesión cerrada')
+              }}
+              favoritesCount={favorites.length}
+              onOpenFavorites={() => setIsFavoritesOpen(true)}
+              cartCount={totalItems}
+              onOpenCart={() => setIsCartOpen(true)}
+            />
+
+            <HeroSection
+              products={products}
+              loadingProducts={loadingProducts}
+              onExploreCarta={() => scrollToSection('carta')}
+              onExploreOficio={() => scrollToSection('oficio')}
+              onSelectFeatured={(product) => setSelectedProduct(product)}
+            />
+
+            <CraftMarquee />
+
+            <CatalogSection
+              categories={CATEGORIES}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              selectedPalate={selectedPalate}
+              onSelectPalate={setSelectedPalate}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              products={filteredProducts}
+              totalCatalogCount={products.length}
+              loadingProducts={loadingProducts}
+              wakingServer={wakingServer}
+              backendError={backendError}
+              onRetry={handleRetryProducts}
+              favorites={favorites}
+              addedProductId={addedProductId}
+              onSelectProduct={setSelectedProduct}
+              onAddToCart={handleAddToCart}
+              onToggleFavorite={handleToggleFavorite}
+              onResetFilters={() => {
+                setSelectedCategory('Todas')
+                setSelectedPalate('all')
+                setSearchQuery('')
+                setSortBy('featured')
+              }}
+              onDownloadPdf={handleDownloadCartaPdf}
+              downloadingPdf={downloadingPdf}
+            />
+
+            <OriginsStorySection
+              products={products}
+              onSelectProduct={setSelectedProduct}
+              onAddPairingToCart={handleAddPairingToCart}
+            />
+
+            <Footer
+              onScrollToSection={scrollToSection}
+              onOpenPrelude={handleOpenPrelude}
+            />
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+
+      <div className="text-[#18100C] selection:bg-[#18100C] selection:text-[#F6F2EA]">
+
+        <ProductDetailModal
+          product={selectedProduct}
+          isFavorite={selectedProduct ? favorites.includes(selectedProduct.id) : false}
+          onClose={() => setSelectedProduct(null)}
+          onToggleFavorite={handleToggleFavorite}
+          onAddMultipleToCart={handleAddMultipleToCart}
+        />
+
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={() => setIsCartOpen(false)}
+          cart={cart}
+          allProducts={products}
+          totalItems={totalItems}
+          subtotal={subtotal}
+          shippingCost={shippingCost}
+          total={total}
+          freeShippingThreshold={FREE_SHIPPING_THRESHOLD}
+          isAuthenticated={isAuthenticated}
+          checkoutLoading={checkoutLoading}
+          onUpdateQuantity={updateQuantity}
+          onRemoveFromCart={removeFromCart}
+          onClearCart={() => {
+            clearCart()
+            showToast('Bolsa vaciada')
+          }}
+          onAddSuggestion={handleAddToCart}
+          onCheckout={handleCheckout}
+        />
+
+        <FavoritesDrawer
+          isOpen={isFavoritesOpen}
+          onClose={() => setIsFavoritesOpen(false)}
+          favoriteProducts={favoriteProducts}
+          onAddToCart={handleAddToCart}
+          onToggleFavorite={handleToggleFavorite}
+          onSelectProduct={setSelectedProduct}
+        />
+
+        <OrdersDrawer
+          isOpen={isOrdersOpen}
+          onClose={() => setIsOrdersOpen(false)}
+          orders={orders}
+          loadingOrders={loadingOrders}
+          ordersError={ordersError}
+          onRetryOrders={fetchOrders}
+        />
+
+        <AuthModal
+          isOpen={isAuthOpen}
+          authMode={authMode}
+          authNotice={authNotice}
+          authError={authError}
+          authLoading={authLoading}
+          authName={authName}
+          authEmail={authEmail}
+          authPassword={authPassword}
+          resetStep={resetStep}
+          resetCode={resetCode}
+          resetEmailSent={resetEmailSent}
+          demoResetCode={demoResetCode}
+          newPassword={newPassword}
+          onClose={() => {
+            setIsAuthOpen(false)
+            setPendingCheckout(false)
+          }}
+          onSwitchMode={(mode) => {
+            setAuthMode(mode)
+            setAuthError(null)
+            setAuthNotice(null)
+            setResetStep(1)
+            setResetEmailSent(false)
+            setDemoResetCode(null)
+          }}
+          onChangeName={setAuthName}
+          onChangeEmail={setAuthEmail}
+          onChangePassword={setAuthPassword}
+          onChangeResetCode={setResetCode}
+          onChangeNewPassword={setNewPassword}
+          onStartForgot={() => {
+            setAuthMode('forgot')
+            setAuthError(null)
+            setAuthNotice(null)
+            setResetStep(1)
+            setResetEmailSent(false)
+            setDemoResetCode(null)
+            setResetCode('')
+            setNewPassword('')
+          }}
+          onSubmit={handleAuthSubmit}
+        />
+
+        <CheckoutSuccessModal
+          isOpen={isCheckoutOpen}
+          orderNumber={orderNumber}
+          userEmail={user?.email}
+          onClose={() => setIsCheckoutOpen(false)}
+          onOpenOrders={handleOpenOrders}
+        />
+
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.96 }}
+              className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-[#C89A56]/35 bg-[#160E0A] px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#F6F2EA] shadow-xl"
+            >
+              <CheckCircle2 className="h-4 w-4 text-[#C6924E]" />
+              <span>{toast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   )
 }

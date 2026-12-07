@@ -1,30 +1,39 @@
 import { motion, AnimatePresence } from 'motion/react'
 import {
   AlertCircle,
-  ArrowUpDown,
   Check,
-  Eye,
   Heart,
   Package,
   Plus,
   Search,
-  SlidersHorizontal,
   X,
 } from 'lucide-react'
 import { type Category, type Product } from '../store/useStore'
+import { CartaPdfIcon } from './AtelierIcons'
 import { SmartImage } from './SmartImage'
 
 export type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'cacao-desc'
+export type PalateFilter = 'all' | 'suave' | 'equilibrado' | 'intenso'
+
+const PALATE_OPTIONS: Array<{ id: PalateFilter; label: string; hint: string }> = [
+  { id: 'all', label: 'Todas', hint: 'Toda la intensidad' },
+  { id: 'suave', label: '≤50%', hint: 'Cremosos y lácteos' },
+  { id: 'equilibrado', label: '68–72%', hint: 'Florales y armónicos' },
+  { id: 'intenso', label: '≥75%', hint: 'Cacao puro y profundo' },
+]
 
 interface CatalogSectionProps {
   categories: Category[]
   selectedCategory: Category
   onSelectCategory: (category: Category) => void
+  selectedPalate: PalateFilter
+  onSelectPalate: (palate: PalateFilter) => void
   searchQuery: string
   onSearchChange: (value: string) => void
   sortBy: SortOption
   onSortChange: (sort: SortOption) => void
   products: Product[]
+  totalCatalogCount: number
   loadingProducts: boolean
   wakingServer: boolean
   backendError: boolean
@@ -35,17 +44,22 @@ interface CatalogSectionProps {
   onAddToCart: (product: Product) => void
   onToggleFavorite: (product: Product) => void
   onResetFilters: () => void
+  onDownloadPdf: () => void | Promise<void>
+  downloadingPdf?: boolean
 }
 
 export function CatalogSection({
   categories,
   selectedCategory,
   onSelectCategory,
+  selectedPalate,
+  onSelectPalate,
   searchQuery,
   onSearchChange,
   sortBy,
   onSortChange,
   products,
+  totalCatalogCount,
   loadingProducts,
   wakingServer,
   backendError,
@@ -56,129 +70,168 @@ export function CatalogSection({
   onAddToCart,
   onToggleFavorite,
   onResetFilters,
+  onDownloadPdf,
+  downloadingPdf = false,
 }: CatalogSectionProps) {
+  const hasActiveFilters =
+    selectedCategory !== 'Todas' ||
+    selectedPalate !== 'all' ||
+    searchQuery.trim().length > 0
+
   return (
-    <main id="carta" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mb-6 md:hidden">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C6D58]" />
+    <main id="carta" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8">
+      <div className="mb-8 md:hidden">
+        <div className="relative flex items-center border-b border-[#CFC2B0] focus-within:border-[#18100C]">
+          <Search strokeWidth={1.5} className="pointer-events-none h-4 w-4 shrink-0 text-[#6E5443]" />
           <input
             type="text"
+            aria-label="Buscar tabletas por origen, cacao o nota"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar tabletas por origen o nota..."
-            className="w-full rounded-full border border-[#DFD1C0] bg-white py-2.5 pl-10 pr-9 text-sm outline-none focus:border-[#21140E]"
+            placeholder="Buscar origen, % cacao o nota..."
+            className="w-full bg-transparent py-2.5 pl-2.5 pr-8 text-sm text-[#18100C] placeholder-[#7B6251] outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Limpiar búsqueda"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#8C6D58]"
+              className="absolute right-0 p-1 text-[#6E5443]"
             >
-              <X className="h-3.5 w-3.5" />
+              <X strokeWidth={1.5} className="h-4 w-4" />
             </button>
           )}
         </div>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.25 }}
-        transition={{ duration: 0.55 }}
-        className="flex flex-col gap-6 border-b border-[#E6D9CA] pb-7"
-      >
+      <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#B45309]">
+            <p className="font-mono text-[10px] font-medium uppercase tracking-[0.24em] text-[#9A6629]">
               Colección Permanente
-            </span>
-            <h2 className="font-serif mt-1.5 text-4xl font-semibold tracking-tight text-[#21140E] sm:text-5xl">
-              La Carta de Tabletas
+            </p>
+            <h2 className="font-serif mt-1.5 text-4xl font-medium tracking-[-0.015em] text-[#18100C] sm:text-5xl">
+              La Carta
             </h2>
-            <p className="mt-1.5 text-sm text-[#7A5E4B]">
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 self-start sm:self-end">
+            <span className="font-mono text-[11px] text-[#6E5443]">
               {loadingProducts
                 ? wakingServer
-                  ? 'Conectando con el servidor (si estaba en reposo puede tardar unos segundos)...'
-                  : 'Cargando catálogo desde el taller...'
-                : `${products.length} ${products.length === 1 ? 'tableta disponible' : 'tabletas disponibles'}`}
-            </p>
-          </div>
+                  ? 'Conectando...'
+                  : 'Cargando...'
+                : `${products.length} ${products.length === 1 ? 'tableta' : 'tabletas'}`}
+            </span>
 
-          <div className="flex items-center gap-2 self-start sm:self-end">
-            <ArrowUpDown className="h-3.5 w-3.5 text-[#8C6D58]" />
-            <select
-              aria-label="Ordenar tabletas"
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value as SortOption)}
-              className="cursor-pointer rounded-full border border-[#DFD1C0] bg-white px-4 py-2 text-xs font-medium text-[#4A3224] outline-none transition hover:border-[#21140E] focus:border-[#21140E]"
+            <button
+              type="button"
+              onClick={onDownloadPdf}
+              disabled={downloadingPdf}
+              className="inline-flex items-center gap-1.5 rounded-sm border border-[#D4C6B5] px-3 py-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[#18100C] transition hover:border-[#9A6629] hover:text-[#9A6629] disabled:opacity-50"
             >
-              <option value="featured">Orden: Selección Atelier</option>
-              <option value="price-asc">Precio: menor a mayor</option>
-              <option value="price-desc">Precio: mayor a menor</option>
-              <option value="cacao-desc">Mayor % de cacao</option>
-            </select>
+              <CartaPdfIcon className="h-3.5 w-3.5 text-[#9A6629]" />
+              <span>{downloadingPdf ? 'Generando...' : 'Carta PDF'}</span>
+            </button>
+
+            <div className="flex items-center gap-2 border-b border-[#D8CCBC] pb-1">
+              <select
+                aria-label="Ordenar tabletas"
+                value={sortBy}
+                onChange={(e) => onSortChange(e.target.value as SortOption)}
+                className="cursor-pointer bg-transparent text-xs font-semibold text-[#18100C] outline-none"
+              >
+                <option value="featured">Selección Atelier</option>
+                <option value="price-asc">Precio: menor a mayor</option>
+                <option value="price-desc">Precio: mayor a menor</option>
+                <option value="cacao-desc">Mayor % de cacao</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
-          <SlidersHorizontal className="mr-1 hidden h-4 w-4 shrink-0 text-[#8C6D58] sm:block" />
-          {categories.map((category) => {
-            const active = selectedCategory === category
-            return (
-              <button
-                key={category}
-                onClick={() => onSelectCategory(category)}
-                className={`relative shrink-0 rounded-full px-4 py-2 text-xs font-semibold tracking-wide transition sm:text-sm ${
-                  active
-                    ? 'text-[#FAF6F0]'
-                    : 'border border-[#DFD1C0] bg-white/85 text-[#5C4334] hover:border-[#21140E] hover:bg-white'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="activeFilterPill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[#21140E] shadow-sm"
-                  />
-                )}
-                <span className="relative z-10">{category}</span>
-              </button>
-            )
-          })}
+        <div className="flex flex-col justify-between gap-4 border-y border-[#E0D6C8] py-1 lg:flex-row lg:items-center">
+          <div className="no-scrollbar flex items-center gap-6 overflow-x-auto">
+            {categories.map((category) => {
+              const active = selectedCategory === category
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => onSelectCategory(category)}
+                  className={`relative shrink-0 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] transition ${
+                    active ? 'text-[#18100C]' : 'text-[#6E5443] hover:text-[#18100C]'
+                  }`}
+                >
+                  {category}
+                  {active && (
+                    <motion.span
+                      layoutId="activeCategoryUnderline"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#18100C]"
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pb-2 lg:pb-0">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#6E5443]">
+              Cacao:
+            </span>
+            {PALATE_OPTIONS.map((option) => {
+              const active = selectedPalate === option.id
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  title={option.hint}
+                  onClick={() => onSelectPalate(option.id)}
+                  className={`border-b py-0.5 font-mono text-[11px] transition ${
+                    active
+                      ? 'border-[#9A6629] font-semibold text-[#18100C]'
+                      : 'border-transparent text-[#6E5443] hover:text-[#18100C]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
-      </motion.div>
+      </div>
 
       {backendError ? (
-        <div className="mt-12 rounded-3xl border border-amber-200 bg-white p-12 text-center shadow-sm">
-          <AlertCircle className="mx-auto h-10 w-10 text-[#B45309]" />
-          <p className="font-serif mt-3 text-2xl font-semibold text-[#21140E]">
+        <div className="mt-12 border border-[#DFD5C6] bg-[#FCFBF8] p-12 text-center">
+          <AlertCircle strokeWidth={1.5} className="mx-auto h-9 w-9 text-[#9A6629]" />
+          <p className="font-serif mt-3 text-2xl font-medium text-[#18100C]">
             No se pudo conectar con el servidor
           </p>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-[#6B4C3B]">
-            El catálogo no ha respondido todavía. Si la demo estaba en reposo, espera unos segundos y vuelve a intentarlo.
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-[#5C4638]">
+            El catálogo no ha respondido todavía. Espera unos segundos y vuelve a intentarlo.
           </p>
           <button
+            type="button"
             onClick={onRetry}
-            className="mt-6 rounded-full bg-[#21140E] px-6 py-2.5 text-sm font-medium text-[#FAF6F0] transition hover:bg-[#3A2318]"
+            className="mt-6 rounded-sm bg-[#18100C] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#F6F2EB] transition hover:bg-[#2F1F17]"
           >
             Reintentar conexión
           </button>
         </div>
       ) : loadingProducts ? (
-        <div className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-[26rem] animate-pulse rounded-3xl border border-[#E8DDD0] bg-white"
+              className="h-80 animate-pulse border-b border-[#E0D6C8] bg-[#EFE9DF]/60"
             />
           ))}
         </div>
       ) : (
         <motion.div
           layout="position"
-          className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3"
         >
           <AnimatePresence mode="popLayout">
             {products.map((product, index) => {
@@ -188,130 +241,114 @@ export function CatalogSection({
                 <motion.article
                   key={product.id}
                   layout="position"
-                  initial={{ opacity: 0, y: 24 }}
+                  initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
                   transition={{
-                    duration: 0.35,
-                    delay: Math.min(index * 0.04, 0.24),
+                    duration: 0.28,
+                    delay: Math.min(index * 0.03, 0.18),
                     ease: [0.22, 1, 0.36, 1],
                   }}
-                  className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-[#E6D9CA] bg-[#FFFDF9] shadow-[0_4px_20px_rgba(33,20,14,0.04)] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#CFB89D] hover:shadow-[0_22px_45px_rgba(33,20,14,0.1)]"
+                  className="group flex flex-col border-b border-[#DDD3C4] pb-6"
                 >
-                  <div className="relative h-60 overflow-hidden bg-[#EFE6DA]">
-                    <SmartImage
-                      src={product.image}
-                      alt={product.name}
-                      loading={index < 3 ? 'eager' : 'lazy'}
+                  {/* Proporción exacta 16:9 coincidente con 1400×781 sin recortar el envoltorio */}
+                  <div className="relative aspect-[16/9] overflow-hidden bg-[#160E0A]">
+                    <button
+                      type="button"
                       onClick={() => onSelectProduct(product)}
-                      containerClassName="h-full w-full"
-                      className="h-full w-full cursor-pointer object-cover transition duration-700 ease-out group-hover:scale-105"
-                    />
+                      aria-label={`Ver ficha de cata de ${product.name}`}
+                      className="block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9A6629]"
+                    >
+                      <SmartImage
+                        src={product.image}
+                        alt={product.name}
+                        loading={index < 3 ? 'eager' : 'lazy'}
+                        containerClassName="h-full w-full"
+                        className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.03]"
+                      />
+                    </button>
 
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#1A0F0A]/55 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+                    <span className="pointer-events-none absolute left-3 top-3 bg-[#140C08]/88 px-2 py-0.5 font-mono text-[10px] font-medium tracking-[0.14em] text-[#F6F2EB] backdrop-blur-xs">
+                      {product.cacao}%
+                    </span>
 
-                    <div className="absolute left-3.5 top-3.5 flex flex-wrap gap-1.5">
-                      <span className="rounded-full bg-[#21140E]/88 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#FAF6F0] backdrop-blur-md">
-                        {product.cacao}% Cacao
-                      </span>
-                      {product.badge && (
-                        <span className="rounded-full bg-[#C88A3B] px-3 py-1 text-[11px] font-semibold text-white shadow-sm">
-                          {product.badge}
-                        </span>
-                      )}
-                    </div>
-
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.85 }}
+                    <button
+                      type="button"
                       onClick={() => onToggleFavorite(product)}
-                      className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/92 text-[#21140E] shadow-sm backdrop-blur-md transition hover:bg-white"
-                      aria-label={isFav ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                      className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center bg-[#F6F2EB]/92 text-[#18100C] backdrop-blur-xs transition hover:bg-white"
+                      aria-label={isFav ? `Quitar ${product.name} de favoritos` : `Guardar ${product.name} en favoritos`}
                     >
                       <Heart
+                        strokeWidth={1.5}
                         className={`h-4 w-4 transition ${
-                          isFav ? 'fill-[#B45309] text-[#B45309]' : ''
+                          isFav ? 'fill-[#9A6629] text-[#9A6629]' : ''
                         }`}
                       />
-                    </motion.button>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-1 flex-col pt-4">
+                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-[#6E5443]">
+                      <span>{product.origin}</span>
+                      {product.badge ? (
+                        <span className="font-semibold text-[#9A6629]">
+                          {product.badge}
+                        </span>
+                      ) : (
+                        <span>{product.weight}</span>
+                      )}
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => onSelectProduct(product)}
-                      className="absolute bottom-3 left-3.5 inline-flex translate-y-2 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#21140E] opacity-0 shadow-md backdrop-blur-md transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 hover:bg-[#FAF6F0]"
+                      className="mt-1.5 text-left"
                     >
-                      <Eye className="h-3.5 w-3.5 text-[#B45309]" />
-                      Ficha de cata
+                      <h3 className="font-serif text-[1.4rem] font-medium leading-snug text-[#18100C] transition group-hover:text-[#7D4F1D]">
+                        {product.name}
+                      </h3>
                     </button>
-                  </div>
 
-                  <div className="flex flex-1 flex-col p-6">
-                    <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8A6B54]">
-                      <span>{product.category}</span>
-                      <span>{product.weight}</span>
-                    </div>
-
-                    <h3
-                      onClick={() => onSelectProduct(product)}
-                      className="font-serif mt-2 cursor-pointer text-[1.45rem] font-semibold leading-tight text-[#21140E] transition group-hover:text-[#9A3412]"
-                    >
-                      {product.name}
-                    </h3>
-                    <p className="mt-1 text-xs font-medium text-[#9A7C64]">
-                      {product.origin}
+                    <p className="mt-2 text-xs text-[#6B5446]">
+                      {product.notes.join(' · ')}
                     </p>
 
-                    <p className="mt-2.5 line-clamp-2 text-sm leading-relaxed text-[#5E4435]">
-                      {product.description}
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {product.notes.map((note) => (
-                        <span
-                          key={note}
-                          className="rounded-full border border-[#EAE0D3] bg-[#FAF6F0] px-2.5 py-1 text-[11px] font-medium text-[#634838]"
-                        >
-                          {note}
+                    <div className="mt-auto flex items-center justify-between pt-5">
+                      <div className="flex items-baseline gap-3">
+                        <span className="tabular-nums font-mono text-lg font-semibold text-[#18100C]">
+                          {product.price.toFixed(2)} €
                         </span>
-                      ))}
-                    </div>
-
-                    <div className="mt-auto pt-5">
-                      <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[#EFE6DA]">
-                        <div
-                          style={{ width: `${product.cacao}%` }}
-                          className="h-full rounded-full bg-gradient-to-r from-[#B45309] to-[#21140E] transition-all duration-500"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="tabular-nums text-2xl font-bold text-[#21140E]">
-                            {product.price.toFixed(2)} €
-                          </span>
-                        </div>
-                        <motion.button
-                          whileTap={{ scale: 0.93 }}
-                          onClick={() => onAddToCart(product)}
-                          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium shadow-sm transition ${
-                            isJustAdded
-                              ? 'bg-emerald-700 text-white'
-                              : 'bg-[#21140E] text-[#FAF6F0] hover:bg-[#3A2318]'
-                          }`}
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(product)}
+                          className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E5443] underline decoration-[#CFC2B0] underline-offset-4 transition hover:text-[#18100C]"
                         >
-                          {isJustAdded ? (
-                            <>
-                              <Check className="h-4 w-4" />
-                              Añadida
-                            </>
-                          ) : (
-                            <>
-                              <Plus className="h-4 w-4" />
-                              Añadir
-                            </>
-                          )}
-                        </motion.button>
+                          Cata
+                        </button>
                       </div>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => onAddToCart(product)}
+                        className={`inline-flex items-center gap-1.5 rounded-sm px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] transition ${
+                          isJustAdded
+                            ? 'bg-emerald-800 text-white'
+                            : 'border border-[#18100C] bg-transparent text-[#18100C] hover:bg-[#18100C] hover:text-[#F6F2EB]'
+                        }`}
+                      >
+                        {isJustAdded ? (
+                          <>
+                            <Check strokeWidth={1.8} className="h-3.5 w-3.5" />
+                            Añadida
+                          </>
+                        ) : (
+                          <>
+                            <Plus strokeWidth={1.6} className="h-3.5 w-3.5" />
+                            Añadir
+                          </>
+                        )}
+                      </motion.button>
                     </div>
                   </div>
                 </motion.article>
@@ -322,20 +359,35 @@ export function CatalogSection({
       )}
 
       {!loadingProducts && !backendError && products.length === 0 && (
-        <div className="mt-12 rounded-3xl border border-dashed border-[#D8C7B6] bg-white p-12 text-center">
-          <Package className="mx-auto h-10 w-10 text-[#A1826D]" />
-          <p className="font-serif mt-3 text-2xl font-semibold text-[#21140E]">
-            No encontramos tabletas con ese criterio
-          </p>
-          <p className="mt-1 text-sm text-[#7A5E4B]">
-            Prueba limpiando la búsqueda o explorando todas las cosechas de la carta.
-          </p>
-          <button
-            onClick={onResetFilters}
-            className="mt-5 rounded-full bg-[#21140E] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#3A2318]"
-          >
-            Ver todas las tabletas
-          </button>
+        <div className="mt-12 border border-[#E0D6C8] bg-[#FCFBF8] p-14 text-center">
+          <Package strokeWidth={1.5} className="mx-auto h-9 w-9 text-[#6E5443]" />
+          {totalCatalogCount === 0 && !hasActiveFilters ? (
+            <>
+              <p className="font-serif mt-3 text-2xl font-medium text-[#18100C]">
+                Obrador en preparación
+              </p>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-5 rounded-sm bg-[#18100C] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#F6F2EB] transition hover:bg-[#2F1F17]"
+              >
+                Actualizar carta
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="font-serif mt-3 text-2xl font-medium text-[#18100C]">
+                Sin coincidencias en la carta
+              </p>
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="mt-5 rounded-sm bg-[#18100C] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#F6F2EB] transition hover:bg-[#2F1F17]"
+              >
+                Ver toda la carta
+              </button>
+            </>
+          )}
         </div>
       )}
     </main>
