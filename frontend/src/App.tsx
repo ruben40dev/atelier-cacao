@@ -7,6 +7,7 @@ import {
   type Product,
   type OrderRecord,
 } from './store/useStore'
+import { loadInitialCatalog, saveCatalogCache } from './data/fallbackCatalog'
 import { Navbar } from './components/Navbar'
 import { AtelierPrelude, type PreludeDestination } from './components/AtelierPrelude'
 import { HeroSection } from './components/HeroSection'
@@ -89,10 +90,10 @@ export default function App() {
 
   const [showPrelude, setShowPrelude] = useState(true)
   const pendingDestinationRef = useRef<PreludeDestination | null>(null)
-  const [products, setProducts] = useState<Product[]>([])
-  const [loadingProducts, setLoadingProducts] = useState(true)
-  const [wakingServer, setWakingServer] = useState(false)
-  const [backendError, setBackendError] = useState(false)
+  const [products, setProducts] = useState<Product[]>(loadInitialCatalog)
+  const loadingProducts = false
+  const wakingServer = false
+  const backendError = false
   const [reloadCount, setReloadCount] = useState(0)
 
   const [selectedCategory, setSelectedCategory] = useState<Category>('Todas')
@@ -134,37 +135,25 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false
-    const slowTimer = setTimeout(() => {
-      if (!cancelled) setWakingServer(true)
-    }, 3000)
 
     const fetchProducts = async () => {
       try {
         const res = await fetch(`${API_URL}/api/products`)
         if (!res.ok) throw new Error()
         const data = (await res.json()) as Product[]
-        if (!cancelled) {
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
           setProducts(data)
+          saveCatalogCache(data)
           syncCartProducts(data)
-          setBackendError(false)
         }
       } catch {
-        if (!cancelled) {
-          setBackendError(true)
-        }
-      } finally {
-        clearTimeout(slowTimer)
-        if (!cancelled) {
-          setWakingServer(false)
-          setLoadingProducts(false)
-        }
+        // El catálogo local/cacheado sigue visible al instante mientras el backend despierta
       }
     }
 
     fetchProducts()
     return () => {
       cancelled = true
-      clearTimeout(slowTimer)
     }
   }, [reloadCount, syncCartProducts])
 
@@ -205,9 +194,6 @@ export default function App() {
   }, [toast])
 
   const handleRetryProducts = () => {
-    setLoadingProducts(true)
-    setBackendError(false)
-    setWakingServer(false)
     setReloadCount((count) => count + 1)
   }
 
@@ -260,7 +246,6 @@ export default function App() {
         catalog = (await res.json()) as Product[]
         setProducts(catalog)
         syncCartProducts(catalog)
-        setBackendError(false)
       }
       await downloadCartaPdf(catalog)
       showToast('Carta descargada en PDF')
